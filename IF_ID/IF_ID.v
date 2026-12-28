@@ -13,7 +13,7 @@ module IF_ID
     input                   inst_mem_is_valid,
     input  [31:0]           inst_mem_read_data,
 
-    // Signals previously read from pipe 
+    // Signals previously read from pipe  
     input                   stall_read_i,
     input  [31:0]           inst_fetch_pc,
     input  [31:0]           instruction_i,
@@ -26,7 +26,7 @@ module IF_ID
     input  [31:0]           wb_result,
     input  [31:0]           wb_read_data,
 
-    // Instruction memory address info    
+    // Instruction memory address info   
     input  [1:0]            inst_mem_offset,
     output [31:0] execute_immediate_w,
     output        immediate_sel_w,
@@ -47,9 +47,9 @@ module IF_ID
     output [31:0] instruction_o
 );
 
+
 `include "opcode.vh"
 
-// LOCAL INTERNAL SIGNALS
 reg  [31:0] immediate;
 reg         illegal_inst;
 
@@ -57,6 +57,7 @@ reg         illegal_inst;
 // IF stage
 
 assign instruction_o = stall_read_i ? NOP : inst_mem_read_data;
+
 
 // Exception detection
 always @(posedge clk or negedge reset) begin
@@ -66,12 +67,8 @@ always @(posedge clk or negedge reset) begin
         exception <= 1'b1;
 end
 
-// ID stage: immediate generation
 
-// Generating 32-bit immediates for:
-// JAL, JALR, BRANCH, LOAD, STORE, ARITH-I, LUI
-// For unsupported opcodes, setting illegal_inst = 1
-
+// Generate 32-bit immediates for:
 always @(*) begin
 	immediate	= 32'h0;
 	illegal_inst = 1'b0;
@@ -104,7 +101,7 @@ always @(*) begin
     	STORE : immediate = {{20{instruction_i[31]}},instruction_i[31:25],instruction_i[11:7]};
 
     	// ARITH-I:
-    	// If FUNC3 == SLL or SR:
+    	// If FUNC3 is SLL or SR:
     	//   immediate[4:0]  = instruction_i[24:20]
     	//   immediate[31:5] = 0
     	// Else:
@@ -134,27 +131,32 @@ always @(*) begin
     	// immediate[0] 	= 1'b0
     	// immediate[31:21] = Sign-extend
     	JAL   : immediate = {{12{instruction_i[31]}},instruction_i[19:12],instruction_i[20],instruction_i[30:21],1'b0};
+        
+        AUIPC : immediate = {instruction_i[31:12],{12{1'b0}}};
 
+        FENCE : immediate = 32'h0;
+        
     	default: illegal_inst = 1'b1;
 	endcase
 end
 
-// ID → EX Register
-// Generating control signals based on opcode
 
+// ID → EX Register
+
+// Generate control signals based on opcode
 id_ex_reg u_id_ex (
 	.clk        	(clk),
 	.reset_n    	(reset),
 	.stall_n    	(stall_read_i),
 
 	// From ID
-	.immediate_i	(immediate),
+	.immediate_i	(instruction_i[`OPCODE] == AUIPC ? inst_fetch_pc + immediate : immediate),
 	.immediate_sel_i(
     	(instruction_i[`OPCODE] == JALR)  ||(instruction_i[`OPCODE] == LOAD)  ||
     	(instruction_i[`OPCODE] == ARITHI)
 	),
 	.alu_i      	(instruction_i[`OPCODE] == ARITHI || instruction_i[`OPCODE] == ARITHR),
-	.lui_i      	(instruction_i[`OPCODE] == LUI),
+	.lui_i      	(instruction_i[`OPCODE] == LUI || instruction_i[`OPCODE] == AUIPC),
 	.jal_i      	(instruction_i[`OPCODE]== JAL),
 	.jalr_i     	(instruction_i[`OPCODE] == JALR),
 	.branch_i   	(instruction_i[`OPCODE]== BRANCH),
