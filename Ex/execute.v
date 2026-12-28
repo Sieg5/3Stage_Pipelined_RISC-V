@@ -76,12 +76,13 @@ assign ex_result_subs =
 assign ex_result_subu = {1'b0, alu_operand1} - 
     {1'b0, alu_operand2};
 
+wire signed [31:0] sra_result = $signed(alu_operand1) >>> alu_operand2[4:0];
+
 // Address & branch stall
 assign write_address = alu_operand1 + execute_imm;
 assign branch_stall  = wb_branch_nxt_i || wb_branch_i;
 
 // Next PC logic
-
 always @(*) begin
 	next_pc  	= fetch_pc + 4;
 	branch_taken = !branch_stall;
@@ -146,7 +147,6 @@ always @(*) begin
 end
 
 // ALU result logic
-
 always @(*) begin
 	case (1'b1)
     	mem_write: ex_result = alu_operand2;
@@ -160,14 +160,14 @@ always @(*) begin
                   	arithsubtype
                   	? alu_operand1 - alu_operand2
                   	: alu_operand1 + alu_operand2;
-            	SLL : ex_result = alu_operand1 << alu_operand2;
+            	SLL : ex_result = alu_operand1 << alu_operand2[4:0];
             	SLT : ex_result = ex_result_subs[32];
             	SLTU: ex_result = ex_result_subu[32];
             	XOR : ex_result = alu_operand1 ^ alu_operand2;
             	SR  : ex_result =
                   	arithsubtype
-                  	? $signed(alu_operand1) >>> alu_operand2
-                  	: alu_operand1 >>> alu_operand2;
+                  	? sra_result
+                  	: alu_operand1 >> alu_operand2[4:0];
             	OR  : ex_result = alu_operand1 | alu_operand2;
             	AND : ex_result = alu_operand1 & alu_operand2;
             	default: ex_result = 'hx;
