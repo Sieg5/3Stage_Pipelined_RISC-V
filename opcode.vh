@@ -17,8 +17,10 @@ localparam  [ 6: 0] LUI     = 7'b0110111,        // U-type
                     BRANCH  = 7'b1100011,        // B-type
                     LOAD    = 7'b0000011,        // I-type
                     STORE   = 7'b0100011,        // S-type
-                    ARITHI  = 7'b0010011,        // I-type
-                    ARITHR  = 7'b0110011;        // R-type
+                    ARITHI  = 7'b0010011,        // I-type 
+                    ARITHR  = 7'b0110011,        // R-type
+                    AUIPC   = 7'b0010111,        // U-type
+                    FENCE   = 7'b0001111;        // treated as NOP       
 
 
 

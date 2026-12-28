@@ -1,27 +1,70 @@
-# 3-Stage Pipelined RISC-V (RV32I) Processor
-A high-performance, 3-stage pipelined processor implementing the core RISC-V RV32I base integer instruction set architecture (ISA). Made entirely in Verilog, this modular datapath features synchronous pipeline registers, robust hazard resolution, and trace-driven verification.
+# 3-Stage Pipelined RISC-V Core
 
-## Architecture Overview
-The processor optimizes instruction throughput by dividing execution into three synchronized pipeline stages - 
+A 32-bit RISC-V core in Verilog with a three-stage pipeline, operand forwarding and byte-addressable memory access. It implements the RV32I base integer instructions, except ECALL and EBREAK. A self-checking testbench covers 28 instruction and hazard cases, and all of them pass.
 
-1. __Instruction Fetch & Decode (IF/ID):__ Fetches 32-bit instructions from a 4KB word-addressable Instruction Memory (imem). Decodes operation codes, generates control signals, resolves 32-bit immediate values, and reads from the register file.
-2. __Execute (EX):__ Computes arithmetic and logical operations via the ALU. Evaluates branch conditions and calculates target addresses, generating pipeline flush/stall signals when branches are taken.
-3. __Writeback (WB):__ Interfaces with a 4KB Data Memory (dmem). Handles byte-aligned loads (LB, LH, LW, LBU, LHU) and stores (SB, SH, SW). Writes computed ALU results or memory data back to the register file.
+## Pipeline
 
+| Stage | What it does |
+|---|---|
+| Fetch and decode (IF/ID) | Reads the instruction, builds the immediate and generates control signals |
+| Execute (EX) | Reads registers with forwarding, runs the ALU, resolves branches and calculates memory addresses |
+| Writeback (WB) | Formats load data, drives stores and writes the register file |
 
-## Key Hardware Features
+Instruction and data memories (4 KB each) sit outside the core and have a one-cycle read latency.
 
-- __Operand Forwarding & Hazard Resolution:__ Implements bypass logic to resolve Read-After-Write (RAW) data hazards, ensuring the execute stage always computes with the most recent register values without stalling.
-- __Memory Collision Handling:__ Data memory features byte-level forwarding to seamlessly handle same-cycle read-after-write operations.
-- __Precise Branch Control:__ Employs a sophisticated two-cycle stall mechanism in the Writeback stage to flush the pipeline when a branch is taken, preventing incorrect instruction execution.
-- __Byte-Aligned Memory Access:__ Fully supports sub-word memory operations using write strobes and sign/zero-extension logic for loads and stores.
+## Hazards
 
+- **Data hazards:** a result in WB is forwarded to either source operand in EX, including load data. Back-to-back dependent instructions run without a stall.
+- **Control hazards:** branches and jumps resolve in EX. When one is taken, the two instructions fetched after it are cancelled, including any register write or store.
+- **Memory:** a load that follows a store to the same word gets the new data, merged byte by byte.
 
-## Verification & Simulation
-The processor's functionality is rigorously verified using Vivado. Rather than relying solely on visual waveform inspection, the verification environment utilizes Trace-Driven Testbenches with File I/O.
+## Supported instructions
 
-### Running Simulations (Vivado)
-1. Clone the repository and add the rtl/ and sim/ directories to your simulation tool.
-2. Ensure the memory initialization files (imem.hex, dmem.hex) and trace files (inputs.txt, execute_output.txt) are placed in your working simulation directory.
-3. Module-Level Testing: Run tb_execute.v, tb_IF_ID.v, or tb_wb.v. These testbenches read input states from text files, clock the specific module, and write the outputs to a new text file to compare against expected pipeline states.
-4. Top-Level Testing: Compile and simulate tb_pipeline.v to observe the fully integrated datapath executing the instruction hex file.
+| Group | Instructions |
+|---|---|
+| Arithmetic and logic | ADD, SUB, AND, OR, XOR, SLT, SLTU, SLL, SRL, SRA and their immediate forms |
+| Upper immediate | LUI, AUIPC |
+| Loads and stores | LB, LH, LW, LBU, LHU, SB, SH, SW |
+| Control flow | BEQ, BNE, BLT, BGE, BLTU, BGEU, JAL, JALR |
+| Ordering | FENCE, treated as a NOP because the core is in-order |
+
+Any other opcode, including ECALL and EBREAK, sets the `exception` output. There are no trap handlers or CSRs, and misaligned loads and stores are not supported.
+
+## Verification
+
+`Full_Pipeline/tb_core_tests.v` loads a short program for each test, runs it from reset, and compares registers with the expected values. It covers:
+
+- forwarding to each operand, and use of `x0`
+- signed and unsigned shifts, including shift amounts above 31
+- stores next to other instructions, back-to-back store and load, and load-then-use
+- taken and untaken branches, and stores cancelled by a branch
+
+These tests exposed five bugs that the earlier module-level traces had missed:
+
+| Bug | Cause | Fix |
+|---|---|---|
+| Stores went to the wrong address | The address was captured one cycle late, from the next instruction | Capture address, data and control in the same cycle |
+| Stale second operand | Forwarding existed only for the first operand | Add the same forwarding path to the second |
+| `x0` undefined as second operand | The register array has no entry 0 | Return zero explicitly |
+| SRA and SRAI shifted in zeros | One unsigned branch of a `? :` made the whole expression unsigned | Compute the signed shift on its own wire |
+| Wrong result for shifts above 31 | The full 32-bit operand was used | Use only the low five bits |
+
+## Run it
+
+**Vivado:** add the Verilog files from every folder, set `tb_core_tests` as the simulation top, run the simulation, then enter `run all` in the Tcl console.
+
+**Icarus Verilog:**
+
+```bash
+cd Full_Pipeline
+iverilog -g2012 -o core_tests -I ../IF_ID -I ../Ex -I ../Wb tb_core_tests.v pipeline.v ../Mem/memory.v
+vvp core_tests
+```
+
+Warnings about missing `.hex` files are harmless here, because the testbench loads its own programs.
+
+| Folder | Contents |
+|---|---|
+| `IF_ID`, `Ex`, `Wb` | Pipeline stages with module-level testbenches |
+| `Mem` | Instruction and data memories |
+| `Full_Pipeline` | Top-level core and full-core testbenches |
