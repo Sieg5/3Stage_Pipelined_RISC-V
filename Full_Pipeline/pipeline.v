@@ -168,7 +168,11 @@ assign reg_rdata1 =
     	? (wb_mem_to_reg ? wb_read_data : wb_result)
     	: regs[src1_select];
 
-assign reg_rdata2 = regs[src2_select];
+assign reg_rdata2 =
+	(src2_select == 5'd0) ? 32'd0 :
+	(!wb_stall && wb_alu_to_reg && (wb_dest_reg_sel == src2_select))
+		? (wb_mem_to_reg ? wb_read_data : wb_result)
+		: regs[src2_select];
 
 
 // On valid WB cycle:
@@ -269,18 +273,18 @@ wb wb_stage (
    .reset(reset),
 
    // Connecting WB inputs
-   .stall_read_i (stall_read),             // Pipe
-   .fetch_pc_i (fetch_pc),                 // Pipe
-   .wb_branch_i (wb_branch),               // EX
-   .wb_mem_to_reg_i (wb_mem_to_reg),       // EX
-   .mem_write_i (wb_mem_write),            // Ex
-   .write_address_i (write_address),       // Ex - Pipe
-   .alu_operand2_i (alu_operand2),         // EX - Pipe
-   .alu_operation_i (alu_operation),       // ID
-   .wb_alu_operation_i (wb_alu_operation), // EX
-   .wb_read_address_i (wb_read_address),   // EX
-   .dmem_read_data_i (dmem_read_data),     // Mem
-   .dmem_write_valid_i (dmem_write_valid), // Mem
+   .stall_read_i (stall_read),               // Pipe
+   .fetch_pc_i (fetch_pc),                   // Pipe
+   .wb_branch_i (wb_branch),                 // EX
+   .wb_mem_to_reg_i (wb_mem_to_reg),         // EX
+   .mem_write_i (mem_write && !branch_stall),// Ex
+   .write_address_i (write_address),         // Ex - Pipe
+   .alu_operand2_i (alu_operand2),           // EX - Pipe
+   .alu_operation_i (alu_operation),         // ID
+   .wb_alu_operation_i (wb_alu_operation),   // EX
+   .wb_read_address_i (wb_read_address),     // EX
+   .dmem_read_data_i (dmem_read_data),       // Mem
+   .dmem_write_valid_i (dmem_write_valid),   // Mem
 
    // Connecting WB outputs
    .inst_mem_address_o (inst_mem_address),   //IMEM (TB)
