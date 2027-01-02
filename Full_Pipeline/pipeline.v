@@ -105,7 +105,6 @@ assign dmem_write_data          	= wb_write_data;
 assign dmem_write_byte          	= wb_write_byte;	
 assign dmem_read_data           	= dmem_read_data_temp;  	
 assign dmem_read_valid_checker  	= 1'b1;
-assign dmem_write_ready             = wb_mem_write;
 
 
 // instantiating Instruction fetch module 

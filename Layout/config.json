@@ -1,0 +1,9 @@
+{
+    "DESIGN_NAME": "pipe",
+    "VERILOG_FILES": "dir::../Full_Pipeline/pipeline.v",
+    "VERILOG_INCLUDE_DIRS": ["dir::../IF_ID", "dir::../Ex", "dir::../Wb"],
+    "CLOCK_PORT": "clk",
+    "CLOCK_PERIOD": 62.5,
+    "IO_DELAY_CONSTRAINT": 20,
+    "FP_CORE_UTIL": 30
+}

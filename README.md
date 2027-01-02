@@ -1,6 +1,6 @@
 # 3-Stage Pipelined RISC-V Core
 
-A 32-bit RISC-V core in Verilog with a three-stage pipeline, operand forwarding and byte-addressable memory access. It implements the RV32I base integer instructions, except ECALL and EBREAK. A self-checking testbench covers 28 instruction and hazard cases, and all of them pass.
+A 32-bit RISC-V core in Verilog with a three-stage pipeline, operand forwarding and byte-addressable memory access. It implements the RV32I base integer instructions, except ECALL and EBREAK. A self-checking testbench covers 28 instruction and hazard cases, and all of them pass. The core has also been taken through to a chip layout in the open-source SKY130 (130 nm) process.
 
 ## Pipeline
 
@@ -49,6 +49,28 @@ These tests exposed five bugs that the earlier module-level traces had missed:
 | SRA and SRAI shifted in zeros | One unsigned branch of a `? :` made the whole expression unsigned | Compute the signed shift on its own wire |
 | Wrong result for shifts above 31 | The full 32-bit operand was used | Use only the low five bits |
 
+## Chip layout
+
+The core was taken from Verilog to a finished layout with LibreLane, an open-source place-and-route flow. The memories are not part of the layout.
+
+![Layout of the core in SKY130](Layout/layout.png)
+
+| Result | Value |
+|---|---|
+| Clock | 16 MHz (62.5 ns) |
+| Setup and hold timing | No violations in all nine corners (slow, typical and fast conditions, each with three wiring estimates) |
+| Smallest setup margin | 5.2 ns (slow transistors, 100 °C, 1.60 V) |
+| DRC, LVS and antenna errors | 0 |
+| Die size | 0.49 mm × 0.50 mm |
+| Registers | 1,266 |
+| Estimated power | 5.0 mW (typical corner, 1.80 V, 25 °C) |
+
+The slowest path takes data arriving from memory, forwards it into the address calculation and sends the result out as the next memory address. The 32-bit addition takes most of that time, because the carry passes from bit to bit.
+
+**Known limits:** some nets switch more slowly than the recommended limit, so the flow still reports max slew and max capacitance warnings. Power is the tool's estimate, not a measurement or a simulation of a real program.
+
+To repeat it, run `librelane config.json` inside `Layout`. The layout was placed and routed with a 50 ns clock target, then checked at 62.5 ns, so a fresh run will give slightly different numbers.
+
 ## Run it
 
 **Vivado:** add the Verilog files from every folder, set `tb_core_tests` as the simulation top, run the simulation, then enter `run all` in the Tcl console.
@@ -68,3 +90,4 @@ Warnings about missing `.hex` files are harmless here, because the testbench loa
 | `IF_ID`, `Ex`, `Wb` | Pipeline stages with module-level testbenches |
 | `Mem` | Instruction and data memories |
 | `Full_Pipeline` | Top-level core and full-core testbenches |
+| `Layout` | Place-and-route settings and layout picture |
